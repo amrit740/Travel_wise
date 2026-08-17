@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
-  const { signup } = useAuth();
+  const { register } = useAuth();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -18,7 +18,7 @@ export const SignupPage: React.FC = () => {
     setError(null);
     setIsLoading(true);
     try {
-      await signup(name, email, password);
+      await register(name, email, password);
       navigate('/dashboard');
     } catch (err: any) {
       setError(err.message || 'Failed to sign up.');

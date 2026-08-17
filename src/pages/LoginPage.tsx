@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Sparkles, Mail, Lock, ArrowRight, ShieldCheck, User } from 'lucide-react';
+import { Sparkles, Mail, Lock, ArrowRight } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, demoLogin } = useAuth();
+  const { login } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,19 +23,18 @@ export const LoginPage: React.FC = () => {
       await login(email, password);
       navigate(from, { replace: true });
     } catch (err: any) {
-      setError(err.message || 'Invalid email or password.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleDemo = async (role: 'user' | 'admin') => {
-    setIsLoading(true);
-    try {
-      await demoLogin(role);
-      navigate(from, { replace: true });
-    } catch (err: any) {
-      setError(err.message || 'Demo login failed.');
+      const msg = err.message || '';
+      if (msg.includes('auth/invalid-credential') || msg.includes('invalid-credential') || msg.includes('user-not-found')) {
+        setError(
+          'Incorrect email or password, or this account has not been registered yet. If you have not created an account with this password yet, please click "Sign up for free" below!'
+        );
+      } else if (msg.includes('auth/wrong-password')) {
+        setError('Incorrect password. Please verify your password and try again.');
+      } else if (msg.includes('auth/too-many-requests')) {
+        setError('Access temporarily disabled due to many failed attempts. Please try again later.');
+      } else {
+        setError(err.message || 'Invalid email or password.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -50,41 +49,6 @@ export const LoginPage: React.FC = () => {
           </div>
           <h2 className="text-2xl font-extrabold text-slate-900 font-display">Welcome Back</h2>
           <p className="text-xs text-slate-500">Sign in to access your saved trips and personalized plans</p>
-        </div>
-
-        {/* Quick 1-Click Demo Login Buttons */}
-        <div className="space-y-2">
-          <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 text-center">
-            ⚡ Quick 1-Click Demo Access
-          </span>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => handleDemo('user')}
-              disabled={isLoading}
-              className="py-2.5 px-3 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold transition-all border border-orange-200 flex items-center justify-center gap-1.5 active:scale-95"
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>Demo Traveler</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleDemo('admin')}
-              disabled={isLoading}
-              className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-all border border-slate-200 flex items-center justify-center gap-1.5 active:scale-95"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Demo Admin</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="relative flex items-center justify-center">
-          <div className="border-t border-slate-200 w-full" />
-          <span className="bg-white px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider absolute">
-            or password
-          </span>
         </div>
 
         {error && (

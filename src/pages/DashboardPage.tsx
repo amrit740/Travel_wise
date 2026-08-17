@@ -25,6 +25,7 @@ import { Trip } from '../types';
 import { apiTrips } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useCurrentTrip } from '../contexts/TripContext';
+import { getUserTripsFromFirestore, deleteTripFromFirestore } from '../lib/firebaseSync';
 import { formatCurrency, formatDate } from '../lib/utils';
 import { DynamicTripBanner } from '../components/trip/DynamicTripBanner';
 import { UpNextCard } from '../components/trip/UpNextCard';
@@ -37,7 +38,6 @@ import { SmartPackingModal } from '../components/trip/SmartPackingModal';
 import { ReservationsHubModal } from '../components/trip/ReservationsHubModal';
 import { GroupTripModal } from '../components/trip/GroupTripModal';
 import { SmartNearbyModal } from '../components/trip/SmartNearbyModal';
-import { HeroDemoTourBanner } from '../components/trip/HeroDemoTourBanner';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -60,16 +60,44 @@ export const DashboardPage: React.FC = () => {
   const [isNearbyModalOpen, setIsNearbyModalOpen] = useState(false);
 
   const fetchTrips = async () => {
+    if (!user) {
+      setTrips([]);
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
-      const data = await apiTrips.getAll();
-      setTrips(data);
-      // If currentTrip is not set yet or missing, set first trip
-      if (!currentTrip && data.length > 0) {
-        setCurrentTrip(data[0]);
+      // 1. Fetch user-specific trips directly from Firestore
+      const fbTrips = await getUserTripsFromFirestore(user.id);
+      
+      // 2. Fetch from backend API
+      let apiData: Trip[] = [];
+      try {
+        const res = await apiTrips.getAll();
+        // Strict user filter: only include trips created by or belonging to this specific user
+        apiData = res.filter((t) => t.user_id === user.id);
+      } catch (err) {
+        console.warn('API trips fetch warning:', err);
+      }
+
+      // Merge and deduplicate trips
+      const tripMap = new Map<string, Trip>();
+      [...fbTrips, ...apiData].forEach((trip) => {
+        if (trip && trip.id && trip.user_id === user.id) {
+          tripMap.set(trip.id, trip);
+        }
+      });
+
+      const userTrips = Array.from(tripMap.values());
+      setTrips(userTrips);
+
+      if (!currentTrip && userTrips.length > 0) {
+        setCurrentTrip(userTrips[0]);
+      } else if (currentTrip && !userTrips.some((t) => t.id === currentTrip.id)) {
+        setCurrentTrip(userTrips.length > 0 ? userTrips[0] : null);
       }
     } catch (err) {
-      console.warn('Error loading trips:', err);
+      console.warn('Error loading user trips:', err);
     } finally {
       setIsLoading(false);
     }
@@ -77,13 +105,16 @@ export const DashboardPage: React.FC = () => {
 
   useEffect(() => {
     fetchTrips();
-  }, []);
+  }, [user?.id]);
 
   const handleDelete = async (e: React.MouseEvent, tripId: string) => {
     e.stopPropagation();
     if (!window.confirm('Are you sure you want to delete this trip itinerary?')) return;
     try {
-      await apiTrips.delete(tripId);
+      await Promise.allSettled([
+        apiTrips.delete(tripId),
+        deleteTripFromFirestore(tripId),
+      ]);
       setTrips((prev) => prev.filter((t) => t.id !== tripId));
       if (currentTrip?.id === tripId) {
         const remaining = trips.filter((t) => t.id !== tripId);
@@ -142,12 +173,6 @@ export const DashboardPage: React.FC = () => {
           <span>Craft New Journey</span>
         </Link>
       </div>
-
-      {/* Hero Showcase / Optimization Interactive Flow */}
-      <HeroDemoTourBanner
-        onOpenDoctor={() => setIsDoctorModalOpen(true)}
-        onOpenWhatIf={() => setIsWhatIfModalOpen(true)}
-      />
 
       {/* Active Trip Dynamic Experience Section */}
       {currentTrip && (

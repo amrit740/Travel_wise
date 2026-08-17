@@ -16,6 +16,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ExplorePage } from './pages/ExplorePage';
 import { SavedPlacesPage } from './pages/SavedPlacesPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { MyFilesPage } from './pages/MyFilesPage';
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
@@ -102,6 +103,22 @@ export default function App() {
                   element={
                     <ProtectedRoute>
                       <SavedPlacesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/files"
+                  element={
+                    <ProtectedRoute>
+                      <MyFilesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/documents"
+                  element={
+                    <ProtectedRoute>
+                      <MyFilesPage />
                     </ProtectedRoute>
                   }
                 />

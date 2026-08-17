@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Primary Admin UID check
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == 'XC8gCPzcvGMKBiIfRc5Q6X59VV63';
+    }
+
+    // Helper to check if request is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper to check if user is the resource owner
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow read: if isAdmin() || isAuthenticated();
+      allow create, update, delete: if isAdmin() || isOwner(userId);
+    }
+
+    // User preferences
+    match /user_preferences/{userId} {
+      allow read: if isAdmin() || isOwner(userId);
+      allow create, update, delete: if isAdmin() || isOwner(userId);
+    }
+
+    // Trips collection and all nested subcollections
+    match /trips/{tripId} {
+      allow read: if isAdmin() || (isAuthenticated() && (resource == null || resource.data.user_id == request.auth.uid || resource.data.is_public == true));
+      allow create: if isAdmin() || (isAuthenticated() && request.resource.data.user_id == request.auth.uid);
+      allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.user_id == request.auth.uid);
+      
+      // Nested days, activities, itinerary items, documents, and vouchers
+      match /{document=**} {
+        allow read: if isAdmin() || isAuthenticated();
+        allow write: if isAdmin() || isAuthenticated();
+      }
+    }
+
+    // Saved places
+    match /saved_places/{saveId} {
+      allow read: if isAdmin() || (isAuthenticated() && (resource == null || resource.data.user_id == request.auth.uid));
+      allow create: if isAdmin() || (isAuthenticated() && request.resource.data.user_id == request.auth.uid);
+      allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.user_id == request.auth.uid);
+    }
+
+    // Files, documents & vouchers collection (if stored in separate root collection)
+    match /files/{fileId} {
+      allow read: if isAdmin() || (isAuthenticated() && (resource == null || resource.data.user_id == request.auth.uid));
+      allow create: if isAdmin() || (isAuthenticated() && request.resource.data.user_id == request.auth.uid);
+      allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.user_id == request.auth.uid);
+    }
+
+    // Public places / catalog
+    match /places/{placeId} {
+      allow read: if true;
+      allow write: if isAdmin() || isAuthenticated();
+    }
+
+    // Catch-all rule ensuring the admin UID has unrestricted read & write access across the entire database
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
+
+

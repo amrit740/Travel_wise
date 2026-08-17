@@ -125,21 +125,12 @@ export const TripProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [documents, setDocuments] = useState<TripDocument[]>([]);
   const [packingList, setPackingList] = useState<PackingItem[]>([]);
 
-  // Load active trip from storage or latest available on mount
+  // Load active trip from storage if available on mount
   useEffect(() => {
     const initTrip = async () => {
       const storedId = localStorage.getItem(STORAGE_KEY_CURRENT_TRIP_ID);
       if (storedId) {
         await loadTripById(storedId);
-      } else {
-        try {
-          const all = await apiTrips.getAll();
-          if (all && all.length > 0) {
-            await loadTripById(all[0].id);
-          }
-        } catch {
-          // ignore
-        }
       }
     };
     initTrip();

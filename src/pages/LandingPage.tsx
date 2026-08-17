@@ -87,7 +87,7 @@ const PILLARS = [
 export const LandingPage: React.FC = () => {
   const [searchDestination, setSearchDestination] = useState('');
   const navigate = useNavigate();
-  const { demoLogin, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();

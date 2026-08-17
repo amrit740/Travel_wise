@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Ticket,
   X,
@@ -14,6 +14,8 @@ import {
   Calendar,
   DollarSign,
   FileText,
+  Upload,
+  Paperclip,
 } from 'lucide-react';
 import { useCurrentTrip } from '../../contexts/TripContext';
 import { formatCurrency } from '../../lib/utils';
@@ -40,8 +42,34 @@ export const ReservationsHubModal: React.FC<ReservationsHubModalProps> = ({
   const [confirmationNumber, setConfirmationNumber] = useState('');
   const [cost, setCost] = useState<number>(0);
   const [notes, setNotes] = useState('');
+  const [attachedFiles, setAttachedFiles] = useState<Array<{ name: string; url: string; size?: string }>>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen || !currentTrip) return null;
+
+  const handleFileUpload = (file: File) => {
+    if (file.size > 10 * 1024 * 1024) {
+      alert('File size exceeds 10MB limit.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const url = e.target?.result as string;
+      const sizeStr = file.size > 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.round(file.size / 1024)} KB`;
+      setAttachedFiles((prev) => [
+        ...prev,
+        {
+          name: file.name,
+          url,
+          size: sizeStr,
+        },
+      ]);
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,6 +87,7 @@ export const ReservationsHubModal: React.FC<ReservationsHubModalProps> = ({
       currency: currentTrip.currency || 'INR',
       status: 'confirmed',
       notes: notes.trim(),
+      attachments: attachedFiles,
     });
 
     setTitle('');
@@ -66,6 +95,7 @@ export const ReservationsHubModal: React.FC<ReservationsHubModalProps> = ({
     setConfirmationNumber('');
     setCost(0);
     setNotes('');
+    setAttachedFiles([]);
     setIsAdding(false);
   };
 
@@ -231,6 +261,80 @@ export const ReservationsHubModal: React.FC<ReservationsHubModalProps> = ({
                 />
               </div>
 
+              {/* Upload Document / PDF / Ticket Attachment */}
+              <div className="space-y-2">
+                <label className="text-[11px] text-[#66736C] block">
+                  Attach Ticket / PDF / Voucher (Optional)
+                </label>
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDragging(false);
+                    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                      handleFileUpload(e.dataTransfer.files[0]);
+                    }
+                  }}
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`p-3.5 rounded-xl border-2 border-dashed transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                    isDragging
+                      ? 'border-[#0B3D2E] bg-[#0B3D2E]/10'
+                      : 'border-[#E3E7E2] hover:border-[#0B3D2E]/50 bg-[#F7F5EF]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-[#0B3D2E]/10 text-[#0B3D2E] flex items-center justify-center">
+                      <Upload className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="text-left">
+                      <p className="text-xs font-medium text-[#0B3D2E]">
+                        Drag & drop voucher or click to upload
+                      </p>
+                      <p className="text-[10px] text-[#66736C]">PDF, PNG, JPG files up to 10MB</p>
+                    </div>
+                  </div>
+                  <Paperclip className="w-4 h-4 text-[#66736C]" />
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,.pdf,.doc,.docx"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      handleFileUpload(e.target.files[0]);
+                    }
+                  }}
+                />
+
+                {/* Attached files list */}
+                {attachedFiles.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {attachedFiles.map((file, idx) => (
+                      <div
+                        key={idx}
+                        className="px-2.5 py-1 rounded-lg bg-[#0B3D2E]/5 border border-[#0B3D2E]/20 text-[11px] text-[#0B3D2E] flex items-center gap-2"
+                      >
+                        <FileText className="w-3 h-3 text-[#C8A96B]" />
+                        <span className="font-medium truncate max-w-[150px]">{file.name}</span>
+                        {file.size && <span className="text-[9px] text-[#66736C]">({file.size})</span>}
+                        <button
+                          type="button"
+                          onClick={() => setAttachedFiles((prev) => prev.filter((_, i) => i !== idx))}
+                          className="text-rose-500 hover:text-rose-700 ml-1"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -276,6 +380,23 @@ export const ReservationsHubModal: React.FC<ReservationsHubModalProps> = ({
                       </span>
                       {res.notes && <span>• {res.notes}</span>}
                     </div>
+
+                    {/* Attached files badge */}
+                    {res.attachments && res.attachments.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2 mt-2">
+                        {res.attachments.map((att, attIdx) => (
+                          <a
+                            key={attIdx}
+                            href={att.url}
+                            download={att.name}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F7F5EF] hover:bg-[#E3E7E2] text-[10px] text-[#0B3D2E] font-medium border border-[#E3E7E2] transition-colors"
+                          >
+                            <Download className="w-3 h-3 text-[#C8A96B]" />
+                            <span>{att.name}</span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -310,7 +431,7 @@ export const ReservationsHubModal: React.FC<ReservationsHubModalProps> = ({
 
         {/* Footer */}
         <div className="bg-[#EAE6DD] p-4 sm:p-5 flex items-center justify-between border-t border-[#E3E7E2]">
-          <span className="text-xs text-[#66736C]">All vouchers synced offline</span>
+          <span className="text-xs text-[#66736C]">All vouchers synced offline & cloud</span>
           <button
             onClick={onClose}
             className="px-5 py-2 rounded-full bg-[#0B3D2E] hover:bg-[#176B50] text-[#F7F5EF] text-xs font-medium transition-colors"

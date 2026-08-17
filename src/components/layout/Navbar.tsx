@@ -11,11 +11,11 @@ import {
   Menu,
   X,
   Luggage,
-  ShieldCheck,
+  FolderLock,
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
-  const { user, isAuthenticated, logout, demoLogin } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -26,8 +26,13 @@ export const Navbar: React.FC = () => {
     { name: 'Explore', path: '/explore', icon: Compass },
     ...(isAuthenticated
       ? [
-          { name: 'My Trips', path: '/dashboard', icon: Luggage },
+          {
+            name: 'My Trips',
+            path: '/dashboard',
+            icon: Luggage,
+          },
           { name: 'Saved', path: '/saved', icon: Bookmark },
+          { name: 'My Vault', path: '/files', icon: FolderLock },
         ]
       : []),
     { name: 'Insights', path: '/analytics', icon: BarChart3 },
@@ -122,17 +127,12 @@ export const Navbar: React.FC = () => {
                     <div className="px-4 py-3 border-b border-[#E3E7E2]/60">
                       <p className="text-sm font-semibold text-[#18221E] truncate">{user.name}</p>
                       <p className="text-xs text-[#66736C] truncate">{user.email}</p>
-                      {user.role === 'admin' && (
-                        <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-medium text-[#0B3D2E] bg-[#0B3D2E]/10 px-2 py-0.5 rounded-full">
-                          <ShieldCheck className="w-3 h-3 text-[#C8A96B]" /> Concierge Admin
-                        </span>
-                      )}
                     </div>
 
                     <Link
                       to="/dashboard"
                       onClick={() => setIsProfileOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#18221E] hover:bg-[#F7F5EF] hover:text-[#0B3D2E] transition-colors"
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#18221E] hover:bg-[#F7F5EF] hover:text-[#0B3D2E] transition-colors font-medium"
                     >
                       <Luggage className="w-4 h-4 text-[#66736C]" />
                       My Journeys
@@ -145,6 +145,15 @@ export const Navbar: React.FC = () => {
                     >
                       <Bookmark className="w-4 h-4 text-[#66736C]" />
                       Curated Bookmarks
+                    </Link>
+
+                    <Link
+                      to="/files"
+                      onClick={() => setIsProfileOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#18221E] hover:bg-[#F7F5EF] hover:text-[#0B3D2E] transition-colors"
+                    >
+                      <FolderLock className="w-4 h-4 text-[#66736C]" />
+                      My Documents & Vault
                     </Link>
 
                     <Link
@@ -172,14 +181,6 @@ export const Navbar: React.FC = () => {
             ) : (
               /* Unauthenticated Actions */
               <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => demoLogin('user')}
-                  className="px-3 py-1.5 text-xs font-medium text-[#0B3D2E] bg-[#0B3D2E]/8 hover:bg-[#0B3D2E]/15 rounded-lg border border-[#0B3D2E]/20 transition-colors"
-                  title="Instant Demo Login as Traveler"
-                >
-                  ⚡ Demo Traveler
-                </button>
                 <Link
                   to="/login"
                   className="px-3.5 py-2 text-sm font-medium text-[#66736C] hover:text-[#0B3D2E] transition-colors"
@@ -274,16 +275,6 @@ export const Navbar: React.FC = () => {
                 >
                   Join Travel Wise
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    demoLogin('user');
-                    setIsMenuOpen(false);
-                  }}
-                  className="col-span-2 text-center py-2 rounded-xl text-xs font-medium bg-[#0B3D2E]/10 text-[#0B3D2E] border border-[#0B3D2E]/20"
-                >
-                  ⚡ Fast Demo Access
-                </button>
               </div>
             )}
           </div>

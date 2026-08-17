@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
-import { User, Shield, Sparkles, Check, Save, Heart, DollarSign, Compass, Utensils } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { User, Shield, Sparkles, Check, Save, Heart, DollarSign, Compass, Utensils, Camera, Upload, Trash2, FolderLock, ArrowRight } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 export const ProfilePage: React.FC = () => {
-  const { user, updatePreferences } = useAuth();
+  const { user, updatePreferences, updateProfile } = useAuth();
 
   const [name, setName] = useState(user?.name || '');
+  const [profileImage, setProfileImage] = useState(user?.profile_image || '');
   const [preferredCurrency, setPreferredCurrency] = useState(
     user?.preferences?.preferred_currency || 'INR'
   );
@@ -21,6 +23,9 @@ export const ProfilePage: React.FC = () => {
     user?.preferences?.favorite_travel_styles || ['Culture & History', 'Food & Culinary']
   );
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const styleOptions = [
     'Culture & History',
@@ -33,14 +38,59 @@ export const ProfilePage: React.FC = () => {
     'Luxury & Wellness',
   ];
 
+  const handleFileUpload = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      alert('Please upload an image file (PNG, JPG, WebP, etc.).');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert('File size exceeds 5MB limit. Please choose a smaller image.');
+      return;
+    }
+
+    setIsUploading(true);
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const base64Url = e.target?.result as string;
+      setProfileImage(base64Url);
+      try {
+        await updateProfile({ name: name || user?.name, profile_image: base64Url });
+      } catch (err) {
+        console.warn('Could not persist avatar to server immediately:', err);
+      } finally {
+        setIsUploading(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const onDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const onDragLeave = () => {
+    setIsDragging(false);
+  };
+
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileUpload(e.dataTransfer.files[0]);
+    }
+  };
+
   const toggleStyle = (style: string) => {
     setFavoriteStyles((prev) =>
       prev.includes(style) ? prev.filter((s) => s !== style) : [...prev, style]
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    await updateProfile({ name, profile_image: profileImage });
     updatePreferences({
       preferred_currency: preferredCurrency,
       dietary_restrictions: dietary,
@@ -55,21 +105,77 @@ export const ProfilePage: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      {/* Header */}
-      <div className="flex items-center gap-4 pb-6 border-b border-slate-200">
-        <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-orange-600 to-amber-500 text-white flex items-center justify-center text-2xl font-bold shadow-md shadow-orange-500/20">
-          {user?.name?.charAt(0) || 'U'}
-        </div>
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display">
-              {user?.name || 'Traveler Profile'}
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700 text-xs font-bold uppercase">
-              {user?.role || 'User'}
-            </span>
+      {/* Header with Avatar & Drag-and-Drop / Click File Upload */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-slate-200">
+        <div className="flex items-center gap-5">
+          <div className="relative group">
+            <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-orange-600 to-amber-500 text-white flex items-center justify-center text-3xl font-bold shadow-md shadow-orange-500/20 overflow-hidden border-2 border-white">
+              {profileImage ? (
+                <img
+                  src={profileImage}
+                  alt={user?.name || 'User'}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                user?.name?.charAt(0) || 'U'
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="absolute -bottom-2 -right-2 p-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white shadow-md transition-all active:scale-95"
+              title="Change Profile Photo"
+            >
+              <Camera className="w-3.5 h-3.5" />
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files && e.target.files[0]) {
+                  handleFileUpload(e.target.files[0]);
+                }
+              }}
+            />
           </div>
-          <p className="text-xs text-slate-500 mt-1">{user?.email}</p>
+
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display">
+                {user?.name || 'Traveler Profile'}
+              </h1>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#0B3D2E]/10 text-[#0B3D2E] text-xs font-semibold uppercase">
+                Traveler
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-1">{user?.email}</p>
+          </div>
+        </div>
+
+        {/* Drag and Drop Box for Avatar/Photo */}
+        <div
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+          onClick={() => fileInputRef.current?.click()}
+          className={`p-3 sm:px-5 sm:py-3.5 rounded-2xl border-2 border-dashed transition-all cursor-pointer flex items-center gap-3 ${
+            isDragging
+              ? 'border-orange-500 bg-orange-50/80 text-orange-700'
+              : 'border-slate-300 hover:border-orange-400 bg-white/70 text-slate-600'
+          }`}
+        >
+          <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+            <Upload className="w-4 h-4" />
+          </div>
+          <div className="text-left">
+            <p className="text-xs font-bold text-slate-800">
+              {isUploading ? 'Uploading photo...' : 'Drag & drop avatar photo'}
+            </p>
+            <p className="text-[10px] text-slate-400">or click to browse from device (max 5MB)</p>
+          </div>
         </div>
       </div>
 
@@ -79,6 +185,28 @@ export const ProfilePage: React.FC = () => {
           <span>Travel preferences updated successfully! New AI itineraries will use these settings automatically.</span>
         </div>
       )}
+
+      {/* Cloud Document Vault Banner */}
+      <div className="p-5 rounded-3xl bg-[#FAF9F5] border border-[#E3E7E2] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-[#0B3D2E]/10 text-[#0B3D2E] flex items-center justify-center shrink-0">
+            <FolderLock className="w-6 h-6 text-[#C8A96B]" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-[#18221E]">Your Personal Document Vault</h3>
+            <p className="text-xs text-[#66736C] mt-0.5">
+              Securely store and manage your flight tickets, booking confirmations, visa copies, and travel receipts.
+            </p>
+          </div>
+        </div>
+        <Link
+          to="/files"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0B3D2E] hover:bg-[#176B50] text-[#F7F5EF] text-xs font-semibold shrink-0 transition-colors self-start sm:self-auto"
+        >
+          <span>Open Vault</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+      </div>
 
       {/* Form */}
       <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-10 shadow-sm space-y-8">
